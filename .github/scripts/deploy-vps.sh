@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+revision=${1:?Pass the Git SHA verified by CI}
+[[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full Git SHA.' >&2; exit 1; }
+
+cd /srv/emukey
+exec 9>"$(git rev-parse --git-path emukey-vps-deploy.lock)"
+flock -n 9 || { echo 'A release is already running on this VPS.' >&2; exit 1; }
+
+if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+  echo 'The VPS checkout has tracked changes. Review them before deploying.' >&2
+  exit 1
+fi
+
+git fetch --no-tags origin refs/heads/main
+if [[ $(git rev-parse FETCH_HEAD) != "$revision" ]]; then
+  echo 'This workflow was superseded by a newer revision of main.'
+  exit 0
+fi
+
+compose() {
+  docker compose --project-name emukey -f docker-compose.yml -f /etc/emukey/compose.vps.yml "$@"
+}
+
+services=(api worker web)
+stable_revision=$(git rev-parse HEAD)
+started_update=0
+
+check_public() {
+  local content_type
+  content_type=$(curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 3 \
+    --retry-max-time 40 --connect-timeout 5 --max-time 10 \
+    --header 'Cache-Control: no-cache' --output /dev/null --write-out '%{content_type}' "$1") || return
+  if [[ $content_type != "$2"* ]]; then
+    echo "Unexpected content type at $1. Expected $2." >&2
+    return 1
+  fi
+}
+
+activate() {
+  compose up --detach --no-build --pull never --wait --wait-timeout 120 "${services[@]}"
+}
+
+rollback_on_failure() {
+  local deploy_status=$?
+  trap - EXIT
+  if (( deploy_status == 0 )); then return; fi
+  trap '' HUP INT TERM
+  echo "Deployment failed. Restoring checkout $stable_revision and the previous images." >&2
+  if ! git switch --detach "$stable_revision"; then
+    echo 'Rollback failed while restoring the previous Git revision.' >&2
+    exit "$deploy_status"
+  fi
+  local service
+  for service in "${services[@]}"; do
+    if ! docker image tag "emukey-$service:vps-previous" "emukey-$service:latest"; then
+      echo "Rollback failed while restoring the $service image." >&2
+      exit "$deploy_status"
+    fi
+  done
+  if (( started_update )); then
+    if activate && check_public 'https://emukey.app/api/v1/health/ready' application/json; then
+      echo 'Rollback restored the previous release.' >&2
+    else
+      echo 'Rollback did not pass readiness. Inspect the VPS before retrying.' >&2
+    fi
+  fi
+  exit "$deploy_status"
+}
+
+# Save the images backing the current containers before Compose overwrites its build tags.
+compose config --quiet
+for service in "${services[@]}"; do
+  container=$(compose ps --all --quiet "$service")
+  [[ -n $container && $container != *$'\n'* ]] || { echo "Expected one existing $service container." >&2; exit 1; }
+  image_id=$(docker inspect --format '{{.Image}}' "$container")
+  docker image tag "$image_id" "emukey-$service:vps-previous"
+done
+
+trap rollback_on_failure EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+git switch --detach "$revision"
+compose config --quiet
+compose build "${services[@]}"
+compose run --rm -T --no-deps api node --input-type=module -e '
+  const { ServiceTermsContent } = await import("./dist/platform/terms/service-terms-content.js");
+  await new ServiceTermsContent().onModuleInit();
+  await import("./dist/entrypoints/database/verify.js");
+'
+compose run --rm -T --no-deps web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+started_update=1
+activate
+check_public 'https://emukey.app/api/v1/health/ready' application/json
+check_public 'https://emukey.app/' text/html
+worker=$(compose ps --quiet worker)
+[[ -n $worker && $(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$worker") == 'running 0' ]]
+echo "Deployed and verified $revision. Previous Git revision: $stable_revision."

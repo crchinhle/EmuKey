@@ -1,6 +1,6 @@
 import { LoadingOverlay } from './WorkspacePrimitives';
 import { Alert, Button, Input } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { ConversationMessage } from '../../domain/workspace';
 import type { CatalogSourceDto, CitationDetailDto } from '../../infrastructure/api/generated';
@@ -10,6 +10,7 @@ interface ConversationPanelProps {
   readonly initialMessages: readonly (ConversationMessage & {citationDetails?:CitationDetailDto[]; catalogSources?: CatalogSourceDto[]})[];
   readonly draftKey?: string;
   readonly inputLabel: string;
+  readonly emptyLabel?: string | undefined;
   readonly submitLabel: string;
   readonly author: ConversationMessage['author'];
   readonly suggestion?: string;
@@ -22,6 +23,7 @@ interface ConversationPanelProps {
 export function ConversationPanel({
   initialMessages,
   inputLabel,
+  emptyLabel,
   submitLabel,
   suggestion,
   onSubmit,
@@ -30,6 +32,7 @@ export function ConversationPanel({
   readOnlyReason = 'Hội thoại đã hoàn tất. Không thể gửi thêm tin nhắn ở trạng thái này.',
   draftKey,
 }: ConversationPanelProps) {
+  const inputId = useId();
   const [draft, setDraft] = useState(() => {
     try { return draftKey ? sessionStorage.getItem(draftKey) ?? '' : ''; } catch { return ''; }
   });
@@ -94,11 +97,12 @@ export function ConversationPanel({
   return (
     <section className="conversation-panel" aria-label="Nội dung hội thoại">
       {!online ? <Alert type="warning" title="Bạn đang ngoại tuyến. Tin nhắn nháp được giữ lại; kết nối lại để tiếp tục." /> : null}
-      <div className="message-list" role="log" aria-label="Lịch sử tin nhắn" aria-live="polite" ref={area} onScroll={() => {
+      <div className="message-list" role="log" aria-label="Lịch sử tin nhắn" aria-live="polite" tabIndex={0} ref={area} onScroll={() => {
         const element = area.current;
         if (element) atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64;
         if (atBottom.current) setNewMessages(false);
       }}>
+        {initialMessages.length === 0 && emptyLabel ? <p className="conversation-empty">{emptyLabel}</p> : null}
         {initialMessages.map((message) => (
           <article
             className={`message message--${message.author.toLowerCase()}`}
@@ -116,10 +120,10 @@ export function ConversationPanel({
       {error ? <Alert type="error" title={error} /> : null}
       {readOnly ? (
         <p className="muted-copy">{readOnlyReason}</p>
-      ) : <label className="message-composer">
-        <span>{inputLabel}</span>
+      ) : <div className="message-composer">
+        <label htmlFor={inputId}>{inputLabel}</label>
         <Input.TextArea
-          aria-label={inputLabel}
+          id={inputId}
           onChange={(event) => updateDraft(event.target.value)}
           maxLength={onAskAi ? 4000 : 8000}
           rows={3}
@@ -135,7 +139,7 @@ export function ConversationPanel({
             {submitLabel}
           </Button> : null}<LoadingOverlay active={pending} label="Đang gửi tin nhắn" />
         </span>
-      </label>}
+      </div>}
     </section>
   );
 }
