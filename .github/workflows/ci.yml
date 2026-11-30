@@ -167,11 +167,15 @@ jobs:
           fi
           umask 077
           ssh_dir=$(mktemp -d)
-          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts" "$ssh_dir/result"; rmdir -- "$ssh_dir"' EXIT
           printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
           printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           ssh -T -p "$VPS_SSH_PORT" -i "$ssh_dir/key" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=15 \
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-            "$VPS_SSH_USER@$VPS_HOST" bash -s -- "$GITHUB_SHA" < .github/scripts/deploy-vps.sh
+            "$VPS_SSH_USER@$VPS_HOST" bash -s -- "$GITHUB_SHA" < .github/scripts/deploy-vps.sh | tee "$ssh_dir/result"
+          if ! grep -Fqx -e "EMUKEY_DEPLOYED $GITHUB_SHA" -e "EMUKEY_SUPERSEDED $GITHUB_SHA" "$ssh_dir/result"; then
+            echo 'SSH ended before the VPS confirmed the release or explicitly skipped an outdated revision.' >&2
+            exit 1
+          fi

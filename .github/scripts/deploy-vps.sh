@@ -16,11 +16,14 @@ fi
 git fetch --no-tags origin refs/heads/main
 if [[ $(git rev-parse FETCH_HEAD) != "$revision" ]]; then
   echo 'This workflow was superseded by a newer revision of main.'
+  printf 'EMUKEY_SUPERSEDED %s\n' "$revision"
   exit 0
 fi
 
 compose() {
-  docker compose --project-name emukey -f docker-compose.yml -f /etc/emukey/compose.vps.yml "$@"
+  # The workflow sends this script via SSH stdin. Compose run can drain that
+  # stream even when -T disables tty allocation.
+  docker compose --project-name emukey -f docker-compose.yml -f /etc/emukey/compose.vps.yml "$@" </dev/null
 }
 
 services=(api worker web)
@@ -39,7 +42,24 @@ check_public() {
 }
 
 activate() {
-  compose up --detach --no-build --pull never --wait --wait-timeout 120 "${services[@]}"
+  compose up --detach --no-deps --force-recreate --no-build --pull never --wait --wait-timeout 120 "${services[@]}"
+}
+
+verify_running_images() {
+  local service container expected_image running_image
+  for service in "${services[@]}"; do
+    container=$(compose ps --quiet "$service") || return
+    expected_image=$(docker image inspect --format '{{.Id}}' "emukey-$service:latest") || return
+    if [[ -z $container || $container == *$'\n'* ]]; then
+      echo "Expected one running $service container." >&2
+      return 1
+    fi
+    running_image=$(docker inspect --format '{{.Image}}' "$container") || return
+    if [[ $running_image != "$expected_image" ]]; then
+      echo "$service is running $running_image instead of $expected_image." >&2
+      return 1
+    fi
+  done
 }
 
 rollback_on_failure() {
@@ -60,7 +80,7 @@ rollback_on_failure() {
     fi
   done
   if (( started_update )); then
-    if activate && check_public 'https://emukey.app/api/v1/health/ready' application/json; then
+    if activate && verify_running_images && check_public 'https://emukey.app/api/v1/health/ready' application/json; then
       echo 'Rollback restored the previous release.' >&2
     else
       echo 'Rollback did not pass readiness. Inspect the VPS before retrying.' >&2
@@ -95,8 +115,10 @@ compose run --rm -T --no-deps web caddy validate --config /etc/caddy/Caddyfile -
 
 started_update=1
 activate
+verify_running_images
 check_public 'https://emukey.app/api/v1/health/ready' application/json
 check_public 'https://emukey.app/' text/html
 worker=$(compose ps --quiet worker)
 [[ -n $worker && $(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$worker") == 'running 0' ]]
 echo "Deployed and verified $revision. Previous Git revision: $stable_revision."
+printf 'EMUKEY_DEPLOYED %s\n' "$revision"

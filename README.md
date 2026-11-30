@@ -123,7 +123,7 @@ Tham khảo [GitHub deployment environments](https://docs.github.com/en/actions/
 
 ### Kiểm tra bản phát hành và quay lại
 
-Job giữ khóa triển khai trên VPS để mỗi lần chỉ có một bản cập nhật. Trước khi thay container, job build image, xác minh hash điều khoản đã duyệt, chạy `db:verify` ở chế độ đọc và kiểm tra Caddy. Sau khi khởi động, job kiểm tra API công khai, trang web và trạng thái worker. Nếu có lỗi sau khi bắt đầu cập nhật, job thử khôi phục commit trước và các image chạy trước đó, rồi báo lỗi trên Actions để bạn kiểm tra log. Log cũng cho biết nếu việc khôi phục không qua được readiness.
+Job giữ khóa triển khai trên VPS để mỗi lần chỉ có một bản cập nhật. Trước khi thay container, job build image, xác minh hash điều khoản đã duyệt, chạy `db:verify` ở chế độ đọc và kiểm tra Caddy. Job tạo lại riêng các container API, worker và web, rồi đối chiếu image ID đang chạy, kiểm tra API công khai, trang web và trạng thái worker. Nếu có lỗi sau khi bắt đầu cập nhật, job thử khôi phục commit trước và các image chạy trước đó, rồi báo lỗi trên Actions để bạn kiểm tra log. Log cũng cho biết nếu việc khôi phục chưa đạt readiness hoặc còn chạy sai image.
 
 Pipeline dùng lại cấu hình và volume của stack hiện tại. Nếu phát hành cần thay đổi schema, chuẩn bị và kiểm chứng riêng theo mục [Database có dữ liệu và thay đổi cấu trúc](#database-có-dữ-liệu-và-thay-đổi-cấu-trúc). Sau phát hành đầu tiên, dùng SePay Sandbox để kiểm chứng một giao dịch và callback qua Cloudflare.
 
