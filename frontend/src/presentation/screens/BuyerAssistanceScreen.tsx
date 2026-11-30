@@ -197,7 +197,7 @@ export function BuyerAssistanceScreen() {
             <span className="buyer-support__icon"><CustomerServiceOutlined aria-hidden="true" /></span>
             <div className="buyer-support__title">
               <h2 id="buyer-support-title">{conversation.title ?? 'Hội thoại hỗ trợ'}</h2>
-              <div className="buyer-support__context">
+              <div className="conversation-context">
                 <span>{conversationContextLabels[conversation.contextType]}</span>
                 <StatusChip tone={conversation.status === 'CLOSED' ? 'success' : conversation.status === 'WAITING_SUPPORT' ? 'warning' : 'info'}>
                   {conversationStatusLabels[conversation.status]}
@@ -212,12 +212,12 @@ export function BuyerAssistanceScreen() {
           </header>
           {requestSupport.isError && requestSupport.variables?.conversationId === conversation.id ? <Alert type="error" title="Chưa chuyển được yêu cầu. Vui lòng thử lại." /> : null}
           {requestSupport.isSuccess && requestSupport.variables.conversationId === conversation.id ? <Alert type="success" title="Đã gửi yêu cầu đến nhân viên hỗ trợ." /> : null}
-          {messages.isError ? <Alert type="error" title="Không thể tải tin nhắn" action={<Button onClick={() => void messages.refetch()}>Thử lại</Button>} /> : null}
-          {messages.isLoading ? <LoadingOverlay label="Đang tải tin nhắn" /> : null}
           <ConversationPanel
             author="Buyer"
             draftKey={`support-draft:${auth?.user?.id}:${conversation.id}`}
-            emptyLabel={!messages.isLoading && !messages.isError ? 'Hội thoại chưa có tin nhắn.' : undefined}
+            loading={messages.isLoading}
+            loadError={messages.isError}
+            onRetryLoad={() => void messages.refetch()}
             initialMessages={(messages.data ?? []).map((message) => ({
               body: message.content,
               citationDetails:message.citationDetails??[],
