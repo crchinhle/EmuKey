@@ -2357,6 +2357,7 @@ a {
 /* Authentication */
 
 .auth-screen {
+  --auth-story-duration: 840ms;
   min-height: 100svh;
   display: grid;
   grid-template-columns: minmax(400px, 0.84fr) minmax(0, 1.16fr);
@@ -2392,6 +2393,52 @@ a {
 
   .auth-screen[data-register="true"] > .auth-story {
     transform: translateX(20px);
+  }
+}
+
+@keyframes auth-form-reveal {
+  from { visibility: hidden; opacity: 0; }
+  to { visibility: visible; opacity: 1; }
+}
+
+@keyframes auth-story-cross {
+  0%, 100% {
+    width: calc(58% - 20px);
+    min-height: calc(100svh - 40px);
+    margin-block: 20px;
+    border-radius: 28px;
+  }
+  0% { transform: translateX(42cqw); }
+  44%, 56% {
+    width: 100%;
+    min-height: 100svh;
+    margin-block: 0;
+    border-radius: 0;
+    transform: translateX(0);
+  }
+  100% { transform: translateX(20px); }
+}
+
+@keyframes auth-story-caption {
+  0%, 100% { opacity: 1; }
+  25%, 75% { opacity: 0; }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .auth-screen[data-switching="true"] > .auth-story {
+    animation: auth-story-cross var(--auth-story-duration) ease-in-out both;
+  }
+
+  .auth-screen[data-register="false"][data-switching="true"] > .auth-story {
+    animation-direction: reverse;
+  }
+
+  .auth-screen[data-switching="true"] .auth-story-copy {
+    animation: auth-story-caption var(--auth-story-duration) ease-in-out;
+  }
+
+  .auth-screen[data-switching="true"] > .auth-area {
+    animation: auth-form-reveal 180ms ease-out var(--auth-story-duration) backwards;
   }
 }
 

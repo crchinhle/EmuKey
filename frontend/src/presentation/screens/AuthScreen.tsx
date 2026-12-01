@@ -73,23 +73,44 @@ export function AuthScreen() {
     }
   }, [mode, navigate, user?.role, verificationToken]);
   const copy = authCopy[mode];
+  const [switchTarget, setSwitchTarget] = useState<AuthMode | null>(null);
   const previousMode = useRef(mode);
+  const areaRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (previousMode.current === mode) return;
     previousMode.current = mode;
-    titleRef.current?.focus();
-  }, [mode]);
+    const reveal = areaRef.current?.getAnimations?.().find(
+      (animation) => 'animationName' in animation && animation.animationName === 'auth-form-reveal',
+    );
+    if (!reveal) {
+      titleRef.current?.focus();
+      if (switchTarget === mode) setSwitchTarget(null);
+      return;
+    }
+
+    let active = true;
+    const finishSwitch = () => {
+      if (!active) return;
+      setSwitchTarget(null);
+      if (document.activeElement === document.body) titleRef.current?.focus();
+    };
+    void reveal.finished.then(finishSwitch, finishSwitch);
+    return () => { active = false; };
+  }, [mode, switchTarget]);
 
   const selectMode = (nextMode: AuthMode) => {
+    const switchingForms = (mode === 'login' && nextMode === 'register') ||
+      (mode === 'register' && nextMode === 'login');
+    setSwitchTarget(switchingForms ? nextMode : null);
     const next = nextMode === 'login' ? new URLSearchParams() : new URLSearchParams({ mode: nextMode });
     if (redirectTarget) next.set('redirect', redirectTarget);
     setSearchParams(next);
   };
 
   return (
-    <main className="auth-screen" data-register={mode === 'register'}>
-      <section key={mode} aria-labelledby="auth-title" className="auth-area">
+    <main className="auth-screen" data-register={mode === 'register'} data-switching={switchTarget === mode}>
+      <section key={mode} aria-labelledby="auth-title" className="auth-area" ref={areaRef}>
         <div className="auth-brand"><Brand /></div>
         <div className={`auth-card auth-card--${mode}`}>
           {mode !== 'login' && mode !== 'register' ? (
