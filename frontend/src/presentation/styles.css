@@ -158,6 +158,15 @@ a {
   height: 42px;
 }
 
+.catalog-search-control {
+  width: 100%;
+}
+
+.catalog-search-provider {
+  display: block;
+  color: var(--text-secondary);
+}
+
 .site-header-right {
   flex: 1 1 auto;
   flex-wrap: nowrap;

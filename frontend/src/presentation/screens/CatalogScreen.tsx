@@ -1,13 +1,15 @@
 import { paginationTextControls } from '../theme';
-import { PageLoading, useDebouncedValue } from '../components/WorkspacePrimitives';
-import { CloseOutlined, DownOutlined, FilterOutlined, SearchOutlined, SwapOutlined } from '@ant-design/icons';
-import { Alert, Button, Drawer, Empty, Input, Pagination, Radio, Select, Space } from 'antd';
+import { PageLoading } from '../components/WorkspacePrimitives';
+import { CloseOutlined, DownOutlined, FilterOutlined, SwapOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Empty, Pagination, Radio, Select, Space } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PurchaseFlowModal } from '../components/PurchaseFlowModal';
 import type { Product } from '../../domain/product';
+import { rankCatalogProducts } from '../../domain/catalog-search';
 
-import { useProducts } from '../../application/catalog/catalogQueries';
+import { useProducts, useSemanticCatalogSearch } from '../../application/catalog/catalogQueries';
+import { CatalogSearchBox } from '../components/CatalogSearchBox';
 import { ProductCard } from '../components/ProductCard';
 import { SiteHeader } from '../components/SiteHeader';
 
@@ -33,8 +35,9 @@ function minPlanPrice(product: Product): number {
 
 export function CatalogScreen({ authenticated = false }: { readonly authenticated?: boolean }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const searchState = useLocation().state as { catalogTyping?: boolean } | null;
   const search = params.get('q') ?? '';
-  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const [sort, setSort] =
     useState<(typeof sortOptions)[number]['value']>('popular');
@@ -42,6 +45,13 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [purchase, setPurchase] = useState<Product | null>(null);
   const { data: products = [], isLoading, isError, refetch } = useProducts();
+  const textMatches = useMemo(() => rankCatalogProducts(products, search), [products, search]);
+  const canUseSemantic = !isLoading && !isError && products.length > 0 &&
+    textMatches.length === 0 && !searchState?.catalogTyping;
+  const semantic = useSemanticCatalogSearch(search.trim(), canUseSemantic);
+  const searchPending = canUseSemantic && semantic.isLoading;
+  const searchFailed = canUseSemantic && semantic.isError;
+  const productPath = authenticated ? '/buyer/products/id/' : '/products/id/';
   useEffect(() => setPage(1), [search, sort, priceBracket]);
 
   const hasActiveFilters = Boolean(search.trim()) || priceBracket !== 'all';
@@ -55,14 +65,14 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
   };
 
   const visibleProducts = useMemo(() => {
-    const normalizedSearch = debouncedSearch.trim().toLocaleLowerCase('vi');
-    const filtered = products.filter((product) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        `${product.name} ${product.summary}`
-          .toLocaleLowerCase('vi')
-          .includes(normalizedSearch);
-      if (!matchesSearch) return false;
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const candidates = canUseSemantic && semantic.data
+      ? semantic.data.productIds.flatMap((id) => {
+        const product = byId.get(id);
+        return product ? [product] : [];
+      })
+      : textMatches;
+    const filtered = candidates.filter((product) => {
       if (priceBracket === 'all') return true;
       const minPrice = minPlanPrice(product);
       if (priceBracket === 'under-500k') return minPrice < 500_000;
@@ -80,28 +90,33 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
       return [...filtered].sort((left, right) => left.name.localeCompare(right.name, 'vi'));
     }
     return filtered;
-  }, [products, debouncedSearch, sort, priceBracket]);
+  }, [products, textMatches, canUseSemantic, semantic.data, sort, priceBracket]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(visibleProducts.length / 12)));
 
   const filterPanel = (
     <div className="catalog-filter-panel">
       <div className="catalog-filter-group">
         <span className="catalog-filter-label">Tìm kiếm</span>
-        <Input
-          aria-label="Tìm sản phẩm"
-          allowClear
-          placeholder="Tìm theo tên hoặc mô tả"
-          prefix={<SearchOutlined aria-hidden="true" />}
-          size="large"
+        <CatalogSearchBox
+          label="Tìm sản phẩm"
+          placeholder="Tên hoặc nhu cầu"
+          products={products}
           value={search}
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             const next = new URLSearchParams(params);
             if (value) next.set('q', value);
             else next.delete('q');
             setPage(1);
+            setParams(next, { replace: true, state: { catalogTyping: true } });
+          }}
+          onSubmit={() => {
+            const next = new URLSearchParams(params);
+            if (search.trim()) next.set('q', search.trim());
+            else next.delete('q');
+            setFiltersOpen(false);
             setParams(next, { replace: true });
           }}
+          onSelect={(id) => void navigate(productPath + encodeURIComponent(id))}
         />
       </div>
 
@@ -160,7 +175,7 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
                 >
                   Bộ lọc{hasActiveFilters ? ' (đang lọc)' : ''}
                 </Button>
-                {!isLoading && !isError ? (
+                {!isLoading && !isError && !searchPending && !searchFailed ? (
                   <p aria-live="polite" className="catalog-results-count">{visibleProducts.length} sản phẩm</p>
                 ) : null}
               </div>
@@ -184,8 +199,9 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
               className="product-grid"
               id="product-grid"
             >
-              {isLoading ? <div className="catalog-state" key="loading"><PageLoading /></div> : null}
+              {isLoading || searchPending ? <div className="catalog-state" key="loading"><PageLoading /></div> : null}
               {isError ? <Alert key="error" className="catalog-state" title="Không thể tải danh mục sản phẩm" type="error" showIcon action={<Button onClick={() => void refetch()}>Thử lại</Button>} /> : null}
+              {searchFailed ? <Alert key="search-error" className="catalog-state" title="Chưa thể tìm theo nhu cầu" type="warning" showIcon action={<Button onClick={() => void semantic.refetch()}>Thử lại</Button>} /> : null}
               {!isLoading && !isError && products.length === 0 ? (
                 <Empty key="empty-all" className="catalog-state" description="Chưa có sản phẩm và gói giá được công bố." />
               ) : null}
@@ -194,10 +210,10 @@ export function CatalogScreen({ authenticated = false }: { readonly authenticate
                   key={product.id}
                   onPurchase={authenticated ? () => setPurchase(product) : undefined}
                   product={product}
-                  to={`${authenticated ? '/buyer/products/id/' : '/products/id/'}${product.id}`}
+                  to={productPath + product.id}
                 />
               ))}
-              {!isLoading && !isError && products.length > 0 && visibleProducts.length === 0 ? (
+              {!isLoading && !isError && !searchPending && !searchFailed && products.length > 0 && visibleProducts.length === 0 ? (
                 <Empty key="empty-filtered" className="catalog-state" description="Không tìm thấy sản phẩm phù hợp">
                   {hasActiveFilters ? <Button onClick={clearFilters}>Xóa bộ lọc</Button> : null}
                 </Empty>

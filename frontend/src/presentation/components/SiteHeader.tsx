@@ -1,12 +1,14 @@
-import { AppstoreOutlined, LogoutOutlined, MenuOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Dropdown, Input, type MenuProps } from 'antd';
+import { AppstoreOutlined, LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Dropdown, type MenuProps } from 'antd';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 
 import { roleHomePath, roleSettingsPath } from '../../domain/workspace';
 import { useOptionalAuth } from '../../application/auth/authContext';
+import { useProducts } from '../../application/catalog/catalogQueries';
 import { computeInitials, UserAvatar } from './Avatar';
 import { Brand } from './Brand';
+import { CatalogSearchBox } from './CatalogSearchBox';
 import { NotificationCenter } from './NotificationCenter';
 
 const roleLabels: Record<string, string> = {
@@ -31,12 +33,18 @@ export function SiteHeader({ skipTargetId = 'main-content' }: { readonly skipTar
   const inBuyerWorkspace = location.pathname === '/buyer' || location.pathname.startsWith('/buyer/');
   const onCatalog = ['/catalog', '/products', '/buyer/products'].includes(location.pathname.replace(/\/$/, ''));
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const { data: searchProducts = [] } = useProducts(!onCatalog && Boolean(searchText.trim()));
+  const catalogPath = inBuyerWorkspace ? '/buyer/products' : '/catalog';
+  const productPath = inBuyerWorkspace ? '/buyer/products/id/' : '/products/id/';
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => setSearchText(''), [location.pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -110,27 +118,20 @@ export function SiteHeader({ skipTargetId = 'main-content' }: { readonly skipTar
       <Brand />
 
       {!onCatalog ? (
-        <form
-          aria-label="Tìm kiếm cửa hàng"
+        <CatalogSearchBox
           className="site-header-search"
           key={location.pathname}
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = new FormData(event.currentTarget).get('q');
-            const query = typeof value === 'string' ? value.trim() : '';
-            const catalogPath = inBuyerWorkspace ? '/buyer/products' : '/catalog';
+          label="Tìm kiếm cửa hàng"
+          placeholder="Tìm phần mềm"
+          products={searchProducts}
+          value={searchText}
+          onChange={setSearchText}
+          onSubmit={() => {
+            const query = searchText.trim();
             void navigate(query ? `${catalogPath}?${new URLSearchParams({ q: query })}` : catalogPath);
           }}
-        >
-          <Input
-            aria-label="Tìm kiếm cửa hàng"
-            name="q"
-            placeholder="Tìm phần mềm"
-            suffix={<Button aria-label="Tìm kiếm" htmlType="submit" icon={<SearchOutlined />} type="text" />}
-            type="search"
-          />
-        </form>
+          onSelect={(id) => void navigate(productPath + encodeURIComponent(id))}
+        />
       ) : null}
 
       <div className="site-header-right">
