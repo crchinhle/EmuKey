@@ -26,6 +26,16 @@ compose() {
   docker compose --project-name emukey -f docker-compose.yml -f /etc/emukey/compose.vps.yml "$@" </dev/null
 }
 
+provider_demo_configured() {
+  [[ -f /etc/emukey/provider-demo.env && -f docker-compose.provider-demo.yml ]]
+}
+
+activate_provider_demo() {
+  if provider_demo_configured; then
+    docker compose --project-name emukey -f docker-compose.yml -f /etc/emukey/compose.vps.yml +      -f docker-compose.provider-demo.yml up --detach --no-deps --no-build --pull never --wait --wait-timeout 90 provider-demo </dev/null
+  fi
+}
+
 services=(api worker web)
 stable_revision=$(git rev-parse HEAD)
 started_update=0
@@ -80,7 +90,7 @@ rollback_on_failure() {
     fi
   done
   if (( started_update )); then
-    if activate && verify_running_images && check_public 'https://emukey.app/api/v1/health/ready' application/json; then
+    if activate && activate_provider_demo && verify_running_images && check_public 'https://emukey.app/api/v1/health/ready' application/json; then
       echo 'Rollback restored the previous release.' >&2
     else
       echo 'Rollback did not pass readiness. Inspect the VPS before retrying.' >&2
@@ -115,10 +125,18 @@ compose run --rm -T --no-deps web caddy validate --config /etc/caddy/Caddyfile -
 
 started_update=1
 activate
+activate_provider_demo
 verify_running_images
 check_public 'https://emukey.app/api/v1/health/ready' application/json
 check_public 'https://emukey.app/' text/html
 worker=$(compose ps --quiet worker)
 [[ -n $worker && $(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$worker") == 'running 0' ]]
+if provider_demo_configured; then
+  curl --fail --silent --show-error --max-time 15 https://emukey.app/provider-demo/activate |
+    grep -F 'name="licenseKey"' >/dev/null
+  if [[ -f /etc/emukey/provider-demo-release-check ]]; then
+    compose exec -T worker node provider-demo/check-integrations.mjs https://emukey.app/provider-demo/receive
+  fi
+fi
 echo "Deployed and verified $revision. Previous Git revision: $stable_revision."
 printf 'EMUKEY_DEPLOYED %s\n' "$revision"
