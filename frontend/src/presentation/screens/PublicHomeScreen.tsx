@@ -1,16 +1,14 @@
 import { PageLoading } from '../components/WorkspacePrimitives';
-import { Alert, Button, Empty, Input } from 'antd';
+import { Alert, Button, Empty } from 'antd';
 import {
   ArrowRightOutlined,
   BlockOutlined,
   CheckCircleOutlined,
   KeyOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import { formatVnd, useProducts } from '../../application/catalog/catalogQueries';
 import { ProductArtwork } from '../components/ProductArtwork';
@@ -47,7 +45,7 @@ const publicHomeStyles = `
     overflow: hidden;
     border-radius: 20px;
     color: var(--on-primary);
-    background: radial-gradient(ellipse at 90% 20%, #285ed0 0%, transparent 62%), #122952;
+    background: #122952;
   }
 
   .public-home-hero-copy {
@@ -61,7 +59,6 @@ const publicHomeStyles = `
     padding: 16px;
     display: grid;
     gap: 12px;
-    box-shadow: 0 20px 44px rgb(6 22 54 / 32%);
   }
 
   .public-home-hero-showcase .product-artwork {
@@ -91,8 +88,9 @@ const publicHomeStyles = `
   .public-home-hero-showcase-footer {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 12px;
+    gap: 0 12px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
   }
@@ -100,26 +98,12 @@ const publicHomeStyles = `
   .public-home-hero-showcase-footer strong {
     color: var(--primary);
     font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
-  .public-home-hero-search {
-    margin-top: 18px;
-    max-width: 440px;
-  }
-
-  .public-home-hero-search .ant-input-affix-wrapper {
-    border-radius: 10px;
-  }
-
-  .public-home-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-    color: #d1e1ff;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+  .public-home-hero-showcase-footer .product-card-link {
+    white-space: nowrap;
   }
 
   .public-home-hero h1 {
@@ -581,8 +565,6 @@ function FeaturedCarousel({ products }: { readonly products: readonly Product[] 
 }
 
 export function PublicHomeScreen() {
-  const navigate = useNavigate();
-  const [heroSearch, setHeroSearch] = useState('');
   const { data: products = [], isLoading, isError, refetch } = useProducts();
   // The public catalog is the authority; this is an A–Z preview, not popularity data.
   const featured = [...products].sort((a, b) => a.name.localeCompare(b.name, 'vi') || a.slug.localeCompare(b.slug)).slice(0, 6);
@@ -598,29 +580,8 @@ export function PublicHomeScreen() {
       <main className="public-home-content" id="main-content" tabIndex={-1}>
         <section aria-labelledby="public-home-title" className="public-home-hero">
           <div className="public-home-hero-copy">
-            <span className="public-home-eyebrow">
-              <SafetyCertificateOutlined aria-hidden="true" />
-              Cửa hàng phần mềm EmuKey
-            </span>
             <h1 id="public-home-title">Phần mềm bản quyền cho công việc của bạn</h1>
-            <p>Chọn gói phù hợp, quản lý giấy phép tập trung và xác minh trạng thái on-chain.</p>
-            <form
-              className="public-home-hero-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const q = heroSearch.trim();
-                void navigate(q ? `/catalog?${new URLSearchParams({ q })}` : '/catalog');
-              }}
-            >
-              <Input
-                aria-label="Tìm phần mềm từ trang chủ"
-                placeholder="Tìm phần mềm theo tên..."
-                size="large"
-                suffix={<Button aria-label="Tìm ngay" htmlType="submit" icon={<SearchOutlined />} type="text" />}
-                value={heroSearch}
-                onChange={(event) => setHeroSearch(event.target.value)}
-              />
-            </form>
+            <p>Chọn gói, quản lý bản quyền đã mua và xác minh trạng thái trên Blockchain.</p>
             <div className="public-home-hero-actions">
               <Button href="/products" size="large" type="primary">
                 Xem sản phẩm

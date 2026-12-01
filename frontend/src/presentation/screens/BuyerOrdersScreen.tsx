@@ -103,7 +103,7 @@ export function BuyerOrdersScreen() {
           <Button onClick={() => downloadOrdersCsv(data)}>Xuất CSV</Button>
         </section>
         <section aria-label="Danh sách đơn hàng" className="buyer-orders-table-wrap">
-          <table className="buyer-orders-table">
+          {data.length > 0 ? <table className="buyer-orders-table">
             <thead><tr><th>Mã đơn</th><th>Sản phẩm / gói</th><th>Thành tiền</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
             <tbody>
               {data.slice((currentPage - 1) * 10, currentPage * 10).map((order) => {
@@ -128,8 +128,7 @@ export function BuyerOrdersScreen() {
                 </tr>;
               })}
             </tbody>
-          </table>
-          {data.length === 0 ? <Empty description={orders.length ? 'Không có đơn hàng phù hợp bộ lọc.' : 'Bạn chưa có đơn hàng nào.'} /> : null}
+          </table> : <Empty description={orders.length ? 'Không có đơn hàng phù hợp bộ lọc.' : 'Bạn chưa có đơn hàng nào.'} />}
         </section>
         <Pagination {...paginationTextControls} current={currentPage} pageSize={10} total={data.length} onChange={setPage} hideOnSinglePage showSizeChanger={false} />
       </main>
