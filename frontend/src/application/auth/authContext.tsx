@@ -3,7 +3,7 @@
  * đồng bộ đăng xuất/refresh đa tab, HTTP client (`api`, `requestJson`, `getPage`) và `AuthProvider`.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-
+// update
 export type CustomerType = 'BUSINESS' | 'INDIVIDUAL' | 'STUDENT';
 export type AuthUser = { id: string; email: string; displayName: string; role: string; status: string; customerType?: CustomerType | null; emailVerifiedAt?: string | null; phone?: string | null; address?: string | null; organizationName?: string | null };
 export type RegisterInput = { customerType: CustomerType; displayName: string; email: string; password: string };

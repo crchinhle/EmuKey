@@ -5,7 +5,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { requestJson, useOptionalAuth } from '../auth/authContext';
-
+// update
 export interface NotificationRecord {
   readonly id: string;
   readonly title: string;
@@ -45,7 +45,7 @@ export const notificationTypeLabels: Record<string, string> = {
   PAYMENT_CONFIRMED: 'Thanh toán đã xác nhận',
   SUPPORT_REPLY: 'Nhân viên hỗ trợ đã phản hồi',
 };
-
+// update
 // The HTTP contract may send either the stable canonical fields or the
 // older title/body aliases. Map both into one display record.
 /** Chuẩn hóa bản ghi thông báo từ API (hỗ trợ cả trường mới và alias cũ `title`/`body`) sang mô hình hiển thị thống nhất. */

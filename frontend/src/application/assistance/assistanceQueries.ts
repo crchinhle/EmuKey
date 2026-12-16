@@ -20,7 +20,7 @@ import type {
 
 export type CatalogSource = CatalogSourceDto;
 export type AssistantMetadata = Required<Pick<AiAnswerDto, 'catalogSources' | 'recommendations' | 'outcome' | 'intent'>>;
-
+// update
 // Enhanced orchestration always supplies the additive metadata fields.
 export type AssistantAnswer = AiAnswerDto & AssistantMetadata;
 

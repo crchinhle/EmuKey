@@ -20,7 +20,7 @@ import type {
   ReviewPaymentDto,
   RenewalPreviewDto,
 } from '../../infrastructure/api/generated';
-
+// claude
 export type CreateOrderInput = CreateOrderDto & {
   promotionCode?: string;
 };

@@ -11,7 +11,7 @@
  * (order id, plan id, product slug); activation keys, passwords, action tokens
  * and entitlements must never be stored here or in the URL.
  */
-
+// claude
 export interface CheckoutIntent {
   readonly orderId: string;
   readonly planId: string;

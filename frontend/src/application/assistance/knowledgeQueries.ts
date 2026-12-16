@@ -13,7 +13,6 @@ import type {
   PublicKnowledgeListResponseDto,
 } from '../../infrastructure/api/generated';
 import { requestJson } from '../auth/authContext';
-
 /** Lấy cấu hình năng lực/giới hạn tải tài liệu tri thức (cache 60s vì ít thay đổi). */
 export function useKnowledgeCapabilities(enabled: boolean) {
   return useQuery({
